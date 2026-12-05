@@ -68,10 +68,33 @@ def cross_validate(build_model, texts, y, fold):
     return pd.DataFrame(rows), oof, time.time() - start
 
 
+def repeated_cross_validate(build_model, texts, threads, seeds):
+    """Run 5-fold CV once per seed (fresh folds each time) and stack the
+    per-fold results, tagged with the seed. 3 seeds -> 15 fold scores."""
+    frames, seconds = [], 0.0
+    for seed in seeds:
+        fold = make_folds(threads, seed=seed)["fold"].to_numpy()
+        per_fold, _, s = cross_validate(build_model, texts, threads["label"], fold)
+        frames.append(per_fold.assign(seed=seed))
+        seconds += s
+    return pd.concat(frames, ignore_index=True), seconds
+
+
+def log_experiment(row, path=None):
+    """Append one row to results/experiments.csv. Reads and rewrites the file
+    so that rows with new columns (added in later phases) still line up."""
+    path = path or PROJECT_ROOT / "results" / "experiments.csv"
+    path.parent.mkdir(exist_ok=True)
+    new = pd.DataFrame([row])
+    if path.exists():
+        new = pd.concat([pd.read_csv(path), new], ignore_index=True)
+    new.to_csv(path, index=False)
+
+
 def summarize(per_fold):
     """Mean and std across folds for each metric (std with ddof=1, i.e. sample std)."""
     out = {}
-    for col in per_fold.columns.drop("fold"):
+    for col in per_fold.columns.drop(["fold", "seed"], errors="ignore"):
         out[f"{col}_mean"] = per_fold[col].mean()
         out[f"{col}_std"] = per_fold[col].std()
     return out

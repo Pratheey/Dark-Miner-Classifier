@@ -5,3 +5,7 @@ pandas==3.1.2
 scipy==1.18.1
 scikit-learn==1.9.1
 matplotlib==3.11.2
+# Phase 2 cleaning. After installing, download nltk's word lists once:
+#   python -c "import nltk, sys, os; [nltk.download(p, download_dir=os.path.join(sys.prefix,'share','nltk_data')) for p in ('stopwords','wordnet','omw-1.4')]"
+nltk==3.10.4
+emoji==2.16.0
