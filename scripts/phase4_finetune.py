@@ -29,7 +29,8 @@ def main():
 
     print(f"Fine-tuning {FINETUNE_MODELS[args.model]} on the official folds; {HPARAMS}")
     per_fold, oof, seconds = cross_validate_finetune(
-        FINETUNE_MODELS[args.model], texts, threads["label"].to_numpy(), fold)
+        FINETUNE_MODELS[args.model], texts, threads["label"].to_numpy(), fold,
+        run_name=args.model)
     s = summarize(per_fold)
     name = f"p4_ft_{args.model}"
     print(f"\n  OFFICIAL {name}: F1 = {s['f1_mean']:.3f} +/- {s['f1_std']:.3f}  "

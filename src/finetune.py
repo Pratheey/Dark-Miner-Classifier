@@ -108,19 +108,36 @@ def train_and_predict(model_name, train_texts, train_labels, test_texts, seed=42
     return np.concatenate(probs)
 
 
-def cross_validate_finetune(model_name, texts, labels, fold, seed=42):
-    """Same contract as evaluate.cross_validate: per-fold metrics + OOF probs."""
+def cross_validate_finetune(model_name, texts, labels, fold, seed=42, run_name=None):
+    """Same contract as evaluate.cross_validate: per-fold metrics + OOF probs.
+
+    Each finished fold's test probabilities are saved to
+    results/ft_partial/<run_name>_fold<k>.npy, so if a run is interrupted
+    (e.g. the laptop runs low on memory) a restart skips the finished folds.
+    Safe because each fold's result depends only on the fixed seed and settings.
+    """
     import pandas as pd
 
     from src.evaluate import fold_metrics
+    from src.load import PROJECT_ROOT
+    partial_dir = PROJECT_ROOT / "results" / "ft_partial"
+    partial_dir.mkdir(parents=True, exist_ok=True)
+    run_name = run_name or model_name.replace("/", "_")
+
     texts, labels = np.asarray(texts, dtype=object), np.asarray(labels)
     oof = np.full(len(labels), np.nan)
     rows, start = [], time.time()
     for k in sorted(np.unique(fold)):
         t0 = time.time()
         train, test = fold != k, fold == k
-        print(f"    fold {k}: training on {train.sum()} threads", flush=True)
-        oof[test] = train_and_predict(model_name, texts[train], labels[train], texts[test], seed)
+        saved = partial_dir / f"{run_name}_fold{k}.npy"
+        if saved.exists():
+            oof[test] = np.load(saved)
+            print(f"    fold {k}: loaded saved predictions", flush=True)
+        else:
+            print(f"    fold {k}: training on {train.sum()} threads", flush=True)
+            oof[test] = train_and_predict(model_name, texts[train], labels[train], texts[test], seed)
+            np.save(saved, oof[test])
         m = fold_metrics(labels[test], oof[test])
         rows.append({"fold": k, **m})
         print(f"    fold {k}: F1 {m['f1']:.3f}  ({time.time() - t0:.0f}s)", flush=True)
