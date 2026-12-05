@@ -32,6 +32,9 @@ HPARAMS = {
 FINETUNE_MODELS = {
     "distilroberta": "distilroberta-base",
     "securebert": "ehsanaghaei/SecureBERT",
+    # Stronger encoder than distilroberta at a similar size; its tokenizer
+    # needs the sentencepiece package. Too slow on a laptop CPU: run on a GPU.
+    "deberta": "microsoft/deberta-v3-small",
 }
 
 
@@ -67,7 +70,11 @@ def train_and_predict(model_name, train_texts, train_labels, test_texts, seed=42
     set_seed(seed)
     device = "cuda" if torch.cuda.is_available() else "cpu"
     tokenizer = AutoTokenizer.from_pretrained(model_name)
-    model = AutoModelForSequenceClassification.from_pretrained(model_name, num_labels=2).to(device)
+    # Always keep the real weights in 32-bit. Some checkpoints (deberta-v3-small)
+    # are saved in 16-bit; mixed precision only computes in 16-bit temporarily
+    # (autocast below), and the gradient scaler refuses 16-bit weights.
+    model = AutoModelForSequenceClassification.from_pretrained(
+        model_name, num_labels=2, dtype=torch.float32).to(device)
 
     train_dl = _batches(tokenizer, train_texts, train_labels, HPARAMS["batch_size"], True, seed)
     steps = len(train_dl) * HPARAMS["epochs"]

@@ -22,3 +22,8 @@ results/
 
 # Hugging Face model downloads (kept on D:, C: is nearly full)
 .hf_cache/
+
+# Upload bundle for Colab (contains the raw lab data)
+colab_bundle.zip
+# Per-fold fine-tuning checkpoints
+results/ft_partial/
