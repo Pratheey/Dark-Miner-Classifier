@@ -58,6 +58,8 @@ def cross_validate(build_model, texts, y, fold):
     # (Phase 3 blocks); select rows the right way for each.
     if isinstance(texts, pd.DataFrame):
         take = lambda mask: texts[mask]  # noqa: E731 - boolean row mask
+    elif isinstance(texts, np.ndarray) and texts.dtype != object:
+        take = lambda mask: texts[mask]  # noqa: E731 - numeric features (embeddings)
     else:
         arr = np.asarray(texts, dtype=object)
         take = lambda mask: arr[mask]  # noqa: E731

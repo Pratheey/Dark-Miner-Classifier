@@ -1,5 +1,4 @@
 # Python 3.12. Direct dependencies only, pinned for reproducibility.
-# Phase 4 will add: sentence-transformers, transformers, torch (and optionally shap).
 numpy==2.5.5
 pandas==3.1.2
 scipy==1.18.1
@@ -9,3 +8,9 @@ matplotlib==3.11.2
 #   python -c "import nltk, sys, os; [nltk.download(p, download_dir=os.path.join(sys.prefix,'share','nltk_data')) for p in ('stopwords','wordnet','omw-1.4')]"
 nltk==3.10.4
 emoji==2.16.0
+# Phase 4 neural models. torch must be the CUDA build for GPU training:
+#   pip install torch==2.11.0 --index-url https://download.pytorch.org/whl/cu128
+torch==2.11.0
+transformers==5.26.0
+sentence-transformers==6.3.0
+accelerate==1.16.0

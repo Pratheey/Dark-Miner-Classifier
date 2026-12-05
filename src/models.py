@@ -3,7 +3,10 @@
 Returning an unfitted pipeline matters: the CV loop fits a new copy inside each
 training fold, so the vectorizer's vocabulary and IDF weights never see the test fold.
 """
+from sklearn.calibration import CalibratedClassifierCV
 from sklearn.compose import ColumnTransformer
+from sklearn.naive_bayes import ComplementNB
+from sklearn.svm import LinearSVC
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import FeatureUnion, Pipeline
@@ -61,6 +64,38 @@ def blocks(title_weight=1.0, reply_weight=0.5):
         weights["replies"] = reply_weight
     features = ColumnTransformer(parts, transformer_weights=weights)
     return Pipeline([("features", features), ("clf", _logreg())])
+
+
+def tfidf_custom(word_ngrams=(1, 2), char_ngrams=(3, 5), min_df=2):
+    """Same two TF-IDF blocks, with the n-gram ranges and min_df exposed for tuning."""
+    return FeatureUnion([
+        ("word", TfidfVectorizer(analyzer="word", ngram_range=word_ngrams,
+                                 sublinear_tf=True, min_df=min_df)),
+        ("char", TfidfVectorizer(analyzer="char_wb", ngram_range=char_ngrams,
+                                 sublinear_tf=True, min_df=min_df)),
+    ])
+
+
+def tuned_logreg(C=10.0, **feature_kwargs):
+    clf = LogisticRegression(C=C, class_weight="balanced", max_iter=3000, random_state=SEED)
+    return Pipeline([("features", tfidf_custom(**feature_kwargs)), ("clf", clf)])
+
+
+def calibrated_svm(C=0.3, **feature_kwargs):
+    """Linear SVM + calibration. An SVM gives a distance from the boundary,
+    not a probability, so CalibratedClassifierCV learns a mapping from distance
+    to probability (Platt / sigmoid scaling). Its own 3-fold split runs inside
+    the training fold, so calibration never sees the test fold."""
+    svm = LinearSVC(C=C, class_weight="balanced", random_state=SEED)
+    clf = CalibratedClassifierCV(svm, method="sigmoid", cv=3)
+    return Pipeline([("features", tfidf_custom(**feature_kwargs)), ("clf", clf)])
+
+
+def complement_nb(alpha=0.3, **feature_kwargs):
+    """Complement Naive Bayes: a fast, classic text classifier. Its probabilities
+    tend to be over-confident, which the Brier score will show."""
+    return Pipeline([("features", tfidf_custom(**feature_kwargs)),
+                     ("clf", ComplementNB(alpha=alpha))])
 
 
 MODELS = {"baseline": baseline}
