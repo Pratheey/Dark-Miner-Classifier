@@ -1,0 +1,7 @@
+# Python 3.12. Direct dependencies only, pinned for reproducibility.
+# Phase 4 will add: sentence-transformers, transformers, torch (and optionally shap).
+numpy==2.5.5
+pandas==3.1.2
+scipy==1.18.1
+scikit-learn==1.9.1
+matplotlib==3.11.2

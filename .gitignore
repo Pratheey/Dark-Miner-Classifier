@@ -1,0 +1,21 @@
+# Local working notes, not part of the published project
+DarkMiner_forum_classifier_brief.md
+
+# Raw lab data: dark-web text owned by CALSys Lab, don't publish it
+data/raw/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Model weights and checkpoints
+*.pt
+*.bin
+*.safetensors
+models/
+
+# Derived lab data (topic IDs + labels): public repo, keep off GitHub
+data/folds.csv
+results/

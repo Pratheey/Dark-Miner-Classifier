@@ -1,0 +1,77 @@
+"""Fixed CV folds, the per-fold training loop, and metrics."""
+import time
+
+import numpy as np
+import pandas as pd
+from sklearn.metrics import (average_precision_score, brier_score_loss, f1_score,
+                             precision_score, recall_score, roc_auc_score)
+from sklearn.model_selection import StratifiedKFold
+
+from src.load import PROJECT_ROOT
+
+FOLDS_CSV = PROJECT_ROOT / "data" / "folds.csv"
+THRESHOLD = 0.5  # fixed by the task spec; never tune this
+
+
+def make_folds(threads, seed=42, n_splits=5):
+    """Assign each thread a fold number 0..4, stratified by label."""
+    skf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=seed)
+    fold = np.empty(len(threads), dtype=int)
+    for k, (_, test_idx) in enumerate(skf.split(np.zeros(len(threads)), threads["label"])):
+        fold[test_idx] = k
+    return pd.DataFrame({"topic_id": threads["topic_id"].values, "fold": fold})
+
+
+def load_or_create_folds(threads, path=FOLDS_CSV, seed=42):
+    """The seed-42 folds are saved once and reused by every experiment."""
+    if path.exists():
+        folds = pd.read_csv(path)
+    else:
+        folds = make_folds(threads, seed=seed)
+        folds.to_csv(path, index=False)
+    # Align to the thread order and make sure every thread has a fold.
+    fold = threads[["topic_id"]].merge(folds, on="topic_id", how="left")["fold"]
+    assert fold.notna().all(), "some threads are missing from folds.csv"
+    return fold.to_numpy()
+
+
+def fold_metrics(y_true, prob):
+    pred = (prob >= THRESHOLD).astype(int)
+    return {
+        "f1": f1_score(y_true, pred),
+        "precision": precision_score(y_true, pred, zero_division=0),
+        "recall": recall_score(y_true, pred),
+        "roc_auc": roc_auc_score(y_true, prob),
+        "pr_auc": average_precision_score(y_true, prob),
+        "brier": brier_score_loss(y_true, prob),
+    }
+
+
+def cross_validate(build_model, texts, y, fold):
+    """Train a fresh model on 4 folds, predict the 5th, five times.
+
+    Returns (per-fold metrics DataFrame, out-of-fold probabilities, seconds).
+    Every thread gets exactly one out-of-fold probability, from the one model
+    that never saw it during training.
+    """
+    texts = np.asarray(texts, dtype=object)
+    y = np.asarray(y)
+    oof = np.full(len(y), np.nan)
+    rows = []
+    start = time.time()
+    for k in sorted(np.unique(fold)):
+        train, test = fold != k, fold == k
+        model = build_model()                       # unfitted
+        model.fit(texts[train], y[train])           # fit on training fold only
+        oof[test] = model.predict_proba(texts[test])[:, 1]
+        rows.append({"fold": k, **fold_metrics(y[test], oof[test])})
+    return pd.DataFrame(rows), oof, time.time() - start
+
+
+def summarize(per_fold):
+    """Mean and std across folds for each metric (std with ddof=1, i.e. sample std)."""
+    out = {}
+    for col in per_fold.columns.drop("fold"):
+        out[f"{col}_mean"] = per_fold[col].mean()
+        out[f"{col}_std"] = per_fold[col].std()
+    return out
