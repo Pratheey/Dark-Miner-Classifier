@@ -1,10 +1,14 @@
 """Phase 4, rung 4: simple ensemble (average of probabilities).
     python -m scripts.phase4_ensemble
 
-The combination rule was fixed BEFORE looking at any ensemble score:
-a plain equal-weight average of the best classical model (TF-IDF + LogReg)
-and the best transformer (first distilroberta; deberta once it was run).
-There are no weights to tune, so the test folds cannot leak into them.
+Each combination is an equal-weight average (no weights to tune), and each
+member list was written before THAT ensemble was scored. But be precise about
+the order (audit, 2026-12-05): logreg+distilroberta was scored first (0.826);
+the other two ensembles were added after the official scores of distilroberta,
+deberta and that first ensemble had been seen. The planned rule ("best
+classical + best transformer") is logreg+deberta = 0.819. The 3-model average
+(0.837) is the best of three ensembles chosen after seeing official scores, so
+it is slightly optimistic and must be reported that way.
 
 Both members' out-of-fold probabilities come from the same official seed-42
 folds, and each probability was made by a model that never saw that thread,

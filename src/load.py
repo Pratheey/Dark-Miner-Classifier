@@ -21,12 +21,17 @@ def load_posts(path=RAW_CSV):
 
 
 def collapse_to_threads(posts):
-    """One row per topic_id, with posts kept in chronological order.
+    """One row per topic_id, with posts in the order they were written.
 
-    Dates only have day resolution, so posts from the same day are ordered by
-    post_id. The label is per thread (identical on every post), and we check that.
+    Posts are ordered by post_id, NOT by date. The brief said "sort by date,
+    then post_id", but the audit (2026-12-05) found 28 threads where the
+    opening post carries a LATER date than its replies (likely a last-edit
+    date): the lowest-post_id post is the long original post, and the
+    "date-first" post is a reply such as "thanks" that often quotes it.
+    Sorting by date made a reply the "first post" in those threads.
+    The label is per thread (identical on every post), and we check that.
     """
-    posts = posts.sort_values(["topic_id", "date", "post_id"])
+    posts = posts.sort_values(["topic_id", "post_id"])
 
     labels_per_thread = posts.groupby("topic_id")["label"].nunique()
     assert (labels_per_thread == 1).all(), "a thread has conflicting labels"
