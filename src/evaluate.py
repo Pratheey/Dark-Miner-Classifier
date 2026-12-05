@@ -54,7 +54,13 @@ def cross_validate(build_model, texts, y, fold):
     Every thread gets exactly one out-of-fold probability, from the one model
     that never saw it during training.
     """
-    texts = np.asarray(texts, dtype=object)
+    # Text input is either a list of strings or a DataFrame of text columns
+    # (Phase 3 blocks); select rows the right way for each.
+    if isinstance(texts, pd.DataFrame):
+        take = lambda mask: texts[mask]  # noqa: E731 - boolean row mask
+    else:
+        arr = np.asarray(texts, dtype=object)
+        take = lambda mask: arr[mask]  # noqa: E731
     y = np.asarray(y)
     oof = np.full(len(y), np.nan)
     rows = []
@@ -62,8 +68,8 @@ def cross_validate(build_model, texts, y, fold):
     for k in sorted(np.unique(fold)):
         train, test = fold != k, fold == k
         model = build_model()                       # unfitted
-        model.fit(texts[train], y[train])           # fit on training fold only
-        oof[test] = model.predict_proba(texts[test])[:, 1]
+        model.fit(take(train), y[train])            # fit on training fold only
+        oof[test] = model.predict_proba(take(test))[:, 1]
         rows.append({"fold": k, **fold_metrics(y[test], oof[test])})
     return pd.DataFrame(rows), oof, time.time() - start
 
