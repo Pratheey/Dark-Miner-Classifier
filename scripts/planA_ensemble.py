@@ -44,6 +44,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cv", default="42")
     args = ap.parse_args()
+    run(args.cv)
+
+
+def run(cv="42"):
+    args = argparse.Namespace(cv=str(cv))
 
     df = load_members(args.cv)
     df["prob"] = df[list(MEMBERS)].mean(axis=1)

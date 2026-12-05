@@ -24,6 +24,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cv", default="42")
     args = ap.parse_args()
+    run(args.cv)
+
+
+def run(cv="42"):
+    args = argparse.Namespace(cv=str(cv))
 
     threads = load_threads()
     texts = build_texts(threads, "title_first")

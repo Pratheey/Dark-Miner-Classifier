@@ -38,9 +38,14 @@ def main():
     ap.add_argument("--cv", default="42", help="'42' (official), another integer seed, or 'grouped'")
     ap.add_argument("--tag", default="pA")
     args = ap.parse_args()
+    run(args.model, args.max_length, args.trunc, [int(s) for s in args.seeds.split(",")],
+        args.cv, args.tag)
 
+
+def run(model, max_length, trunc, seeds, cv="42", tag="pA", require_cached=False):
+    """Fine-tune `model` with each training seed on the given folds; save and log the seed average."""
+    args = argparse.Namespace(model=model, max_length=max_length, trunc=trunc, cv=str(cv), tag=tag)
     hp = {**HPARAMS, "max_length": args.max_length, "truncation": args.trunc}
-    seeds = [int(s) for s in args.seeds.split(",")]
     threads = load_threads()
     texts = build_texts(threads, "title_first")
     fold = get_folds(threads, args.cv)
@@ -53,7 +58,7 @@ def main():
         print(f"\n  == training seed {seed}")
         per_fold, oof, seconds = cross_validate_finetune(
             FINETUNE_MODELS[args.model], texts, y, fold, seed=seed,
-            run_name=f"{name}_s{seed}_cv{args.cv}", hp=hp)
+            run_name=f"{name}_s{seed}_cv{args.cv}", hp=hp, require_cached=require_cached)
         all_seconds += seconds
         per_seed.append(oof)
         s = summarize(per_fold.drop(columns=["last_loss", "retried"]))

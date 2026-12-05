@@ -97,6 +97,16 @@ def _batches(tokenizer, texts, labels, hp, batch_size, shuffle, seed):
 def train_and_predict(model_name, train_texts, train_labels, test_texts, seed=42, hp=None):
     """Fine-tune a fresh pretrained model on the training fold.
     Returns (P(positive) for each test text, mean training loss of the last epoch)."""
+    hp = hp or HPARAMS
+    model, tokenizer, last_loss = train_model(model_name, train_texts, train_labels, seed, hp)
+    probs = predict_probs(model, tokenizer, test_texts, hp, seed)
+    del model
+    torch.cuda.empty_cache()
+    return probs, last_loss
+
+
+def train_model(model_name, train_texts, train_labels, seed=42, hp=None):
+    """Fine-tune a fresh copy of the pretrained model. Returns (model, tokenizer, last-epoch loss)."""
     from transformers import (AutoModelForSequenceClassification, AutoTokenizer,
                               get_linear_schedule_with_warmup)
     hp = hp or HPARAMS
@@ -132,9 +142,16 @@ def train_and_predict(model_name, train_texts, train_labels, test_texts, seed=42
             total += loss.item()
         last_loss = total / len(train_dl)
         print(f"      epoch {epoch + 1}: train loss {last_loss:.4f}", flush=True)
+    del opt
+    return model, tokenizer, last_loss
 
+
+def predict_probs(model, tokenizer, texts, hp=None, seed=42):
+    """P(positive) for each text, with the same truncation the model was trained with."""
+    hp = hp or HPARAMS
+    device = next(model.parameters()).device.type
     model.eval()
-    test_dl = _batches(tokenizer, test_texts, np.zeros(len(test_texts)), hp, 32, False, seed)
+    test_dl = _batches(tokenizer, texts, np.zeros(len(texts)), hp, 32, False, seed)
     probs = []
     with torch.no_grad():
         for batch in test_dl:
@@ -142,10 +159,7 @@ def train_and_predict(model_name, train_texts, train_labels, test_texts, seed=42
             with torch.autocast(device_type=device, dtype=torch.float16, enabled=device == "cuda"):
                 logits = model(**batch).logits
             probs.append(torch.softmax(logits.float(), dim=-1)[:, 1].cpu().numpy())
-
-    del model, opt
-    torch.cuda.empty_cache()
-    return np.concatenate(probs), last_loss
+    return np.concatenate(probs)
 
 
 def _run_key(model_name, hp, seed, train_texts, train_labels, test_texts):
@@ -162,13 +176,18 @@ def _run_key(model_name, hp, seed, train_texts, train_labels, test_texts):
     return h.hexdigest()[:12]
 
 
-def cross_validate_finetune(model_name, texts, labels, fold, seed=42, run_name=None, hp=None):
+def cross_validate_finetune(model_name, texts, labels, fold, seed=42, run_name=None, hp=None,
+                            require_cached=False, train_fn=None):
     """Same contract as evaluate.cross_validate: per-fold metrics + OOF probs.
 
     Each finished fold's test probabilities (and its last-epoch training loss)
     are saved to results/ft_partial/<run_name>_fold<k>_<fingerprint>.npz, so an
     interrupted run (laptop memory, Colab disconnect) skips finished folds on restart.
+    require_cached=True raises instead of training (used on CPU-only machines,
+    where one fine-tune would take hours).
+    train_fn: the per-fold trainer (default: train_and_predict; Plan C passes the QLoRA one).
     """
+    train_fn = train_fn or train_and_predict
     import pandas as pd
 
     from src.evaluate import fold_metrics
@@ -191,16 +210,20 @@ def cross_validate_finetune(model_name, texts, labels, fold, seed=42, run_name=N
             z = np.load(saved)
             oof[test], last_loss, retried = z["probs"], float(z["last_loss"]), bool(z["retried"])
             print(f"    fold {k}: loaded saved predictions ({saved.name})", flush=True)
+        elif require_cached:
+            raise FileNotFoundError(
+                f"{saved.name} not found and no GPU: run this on Colab, or copy results/ft_partial "
+                "back from the Colab run")
         else:
             print(f"    fold {k}: training on {train.sum()} threads (seed {seed})", flush=True)
-            probs, last_loss = train_and_predict(model_name, texts[train], labels[train],
-                                                 texts[test], seed, hp)
+            probs, last_loss = train_fn(model_name, texts[train], labels[train],
+                                        texts[test], seed, hp)
             if last_loss > COLLAPSE_LOSS:
                 retried = True
                 print(f"    fold {k}: last-epoch loss {last_loss:.3f} > {COLLAPSE_LOSS} -> "
                       f"collapsed; retrying once with seed {seed + RETRY_SEED_OFFSET}", flush=True)
-                probs, last_loss = train_and_predict(model_name, texts[train], labels[train],
-                                                     texts[test], seed + RETRY_SEED_OFFSET, hp)
+                probs, last_loss = train_fn(model_name, texts[train], labels[train],
+                                            texts[test], seed + RETRY_SEED_OFFSET, hp)
             oof[test] = probs
             np.savez(saved, probs=probs, last_loss=last_loss, retried=retried)
         m = fold_metrics(labels[test], oof[test])

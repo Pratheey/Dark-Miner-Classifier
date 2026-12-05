@@ -16,3 +16,6 @@ sentence-transformers==6.3.0
 accelerate==1.16.0
 sentencepiece==0.2.3  # tokenizer for microsoft/deberta-v3-small/base
 protobuf==7.36.2      # also needed to load the deberta-v3 tokenizer
+# Plan C only (LLMs on Colab; needs Dr. Marin OK). bitsandbytes is installed on Colab only:
+#   pip install -U bitsandbytes
+peft==0.22.0
