@@ -1,8 +1,7 @@
 # DarkMiner forum classifier
 
-> **Draft.** Numbers marked _TBD_ are filled in once the pre-registered
-> Plan A runs finish. Nothing here contains thread text: the data is
-> lab-owned dark-web text and stays out of this repository.
+> Nothing here contains thread text: the data is lab-owned dark-web text
+> and stays out of this repository.
 
 ## Problem
 Estimate P(a dark-web forum thread is about **criminal hacking**), defined as
@@ -68,8 +67,19 @@ runtime reset; its printed numbers are in `results/planA_colab_run1_LOST.md`):
 deberta-base 3-seed average 0.839 in run 1 vs 0.842 in run 2, the small models identical.
 The final uses run 2, as decided before run 2 started.
 
-Robustness (Phase 5): CV seeds 100/101/102 and duplicate-aware folds: _TBD_
-(`python -m scripts.phase5_seeds`).
+Robustness (Phase 5): the identical recipe, rerun from scratch on other fold splits
+(`python -m scripts.phase5_seeds`):
+
+| Folds | Final ensemble F1 | AUC |
+|---|---|---|
+| seed 42 (official) | 0.845 +/- 0.029 | 0.917 |
+| seed 100 | 0.851 +/- 0.024 | 0.924 |
+| seed 101 | 0.850 +/- 0.014 | 0.926 |
+| seed 102 | 0.851 +/- 0.020 | 0.925 |
+| **seeds 100-102 pooled (15 folds)** | **0.851 +/- 0.018** | |
+| duplicate-grouped folds | 0.841 +/- 0.015 | 0.916 |
+
+The official number is not a lucky split. 2 of the 15 robustness folds are above 0.87.
 
 ## What the data taught us
 - **Cleaning didn't help** a character n-gram model (Phase 2): it already
@@ -86,6 +96,23 @@ Robustness (Phase 5): CV seeds 100/101/102 and duplicate-aware folds: _TBD_
   tools). This is a likely ceiling on any model trained on these labels.
   See the error analysis (`python -m scripts.phase5_errors`).
 
+### Error analysis (final model, official folds)
+96 false positives, 57 false negatives: the model over-flags. Accuracy is 96%
+on threads with a near-duplicate and 84% on unique threads. The 20 most
+confident errors (probability > 0.95 or < 0.05), sorted by hand:
+
+| Kind of thread | Count | Direction |
+|---|---|---|
+| Proxy / scraper / dork tools | 6 | labeled 0, predicted 1 |
+| Account checkers, combo tools, OpenBullet configs | 5 | labeled 0, predicted 1 |
+| Carding questions / offers | 2 | labeled 1, predicted 0 |
+| Other (game cheat, hacking news, promo spam, gift-card generator, 0-day question, social-engineering job, card dumps sale) | 7 | mixed |
+
+14 of the 20 sit on a label boundary: tools and posts that are labeled both
+ways elsewhere in the data. 5 are plain model errors: hacking news, a game
+cheat, and three very short posts. 1 looks like a label error: a card-dumps
+sale labeled 0. Nothing was relabeled; these are noted for the lab.
+
 ## Audit (2026-12-05)
 - **Fixed: wrong "first post" in 28 threads.** Sorting posts by date put a
   reply first where the opening post carries a later date (probably an edit
@@ -98,7 +125,7 @@ Robustness (Phase 5): CV seeds 100/101/102 and duplicate-aware folds: _TBD_
   are far more accurate on duplicated threads (~96% vs ~79-83%), but
   keeping each cluster inside one fold (`StratifiedGroupKFold`) barely
   changes LogReg's F1 (0.789 official vs 0.788 grouped). The duplicates are
-  easy spam, not leaked answers. Final model, grouped: _TBD_.
+  easy spam, not leaked answers. Final model, grouped: 0.841 vs 0.845 official (a 0.004 gap).
 
 ## Limitations
 - 1,000 threads and one annotation pass: label noise and borderline
