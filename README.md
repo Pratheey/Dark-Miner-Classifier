@@ -66,6 +66,10 @@ Brier 0.114). The fine-tunes were run twice on Colab (run 1's files were lost to
 runtime reset; its printed numbers are in `results/planA_colab_run1_LOST.md`):
 deberta-base 3-seed average 0.839 in run 1 vs 0.842 in run 2, the small models identical.
 The final uses run 2, as decided before run 2 started.
+Platform note: rerunning the LogReg member on Apple Silicon (same package versions) gives
+0.790 and moves one borderline fold-2 thread across 0.5, so the ensemble reads 0.847 there;
+the transformer predictions are byte-identical. 0.845 stays the official number, and every
+later comparison runs all its arms on one machine.
 
 Robustness (Phase 5): the identical recipe, rerun from scratch on other fold splits
 (`python -m scripts.phase5_seeds`):
