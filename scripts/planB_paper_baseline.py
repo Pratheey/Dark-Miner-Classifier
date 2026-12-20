@@ -19,6 +19,7 @@ from sklearn.svm import LinearSVC
 from src.evaluate import cross_validate, log_experiment, summarize
 from src.folds import get_folds
 from src.load import PROJECT_ROOT, load_threads
+from src.relabel import LABEL_SETS, SUFFIX, get_labels
 from src.represent import build_texts
 
 RESULTS = PROJECT_ROOT / "results"
@@ -50,10 +51,11 @@ def paper_baseline():
                      ("clf", SigmoidSVC(random_state=42))])
 
 
-def run(cv="42", labels=None, name=NAME, note=""):
-    """labels: optional Series of labels aligned to threads (step 2 relabeled copy)."""
+def run(cv="42", labels="original"):
+    name = NAME + SUFFIX[labels]
+    note = "" if labels == "original" else f"labels={labels} (planB step 2)"
     threads = load_threads()
-    y = threads["label"] if labels is None else labels
+    y = get_labels(threads, labels)
     texts = build_texts(threads, "title_first")
     fold = get_folds(threads, cv)
     per_fold, oof, seconds = cross_validate(paper_baseline, texts, y, fold)
@@ -76,7 +78,9 @@ def run(cv="42", labels=None, name=NAME, note=""):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--cv", default="42")
-    run(ap.parse_args().cv)
+    ap.add_argument("--labels", choices=LABEL_SETS, default="original")
+    a = ap.parse_args()
+    run(a.cv, a.labels)
 
 
 if __name__ == "__main__":

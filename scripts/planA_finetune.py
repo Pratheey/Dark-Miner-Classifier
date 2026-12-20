@@ -24,6 +24,7 @@ from src.evaluate import fold_metrics, log_experiment, summarize
 from src.finetune import FINETUNE_MODELS, HPARAMS, cross_validate_finetune
 from src.folds import get_folds
 from src.load import PROJECT_ROOT, load_threads
+from src.relabel import LABEL_SETS, SUFFIX, get_labels
 from src.represent import build_texts
 
 RESULTS = PROJECT_ROOT / "results"
@@ -37,20 +38,22 @@ def main():
     ap.add_argument("--seeds", default="42", help="comma-separated training seeds")
     ap.add_argument("--cv", default="42", help="'42' (official), another integer seed, or 'grouped'")
     ap.add_argument("--tag", default="pA")
+    ap.add_argument("--labels", choices=LABEL_SETS, default="original")
     args = ap.parse_args()
     run(args.model, args.max_length, args.trunc, [int(s) for s in args.seeds.split(",")],
-        args.cv, args.tag)
+        args.cv, args.tag, labels=args.labels)
 
 
-def run(model, max_length, trunc, seeds, cv="42", tag="pA", require_cached=False):
+def run(model, max_length, trunc, seeds, cv="42", tag="pA", require_cached=False,
+        labels="original"):
     """Fine-tune `model` with each training seed on the given folds; save and log the seed average."""
     args = argparse.Namespace(model=model, max_length=max_length, trunc=trunc, cv=str(cv), tag=tag)
     hp = {**HPARAMS, "max_length": args.max_length, "truncation": args.trunc}
     threads = load_threads()
     texts = build_texts(threads, "title_first")
     fold = get_folds(threads, args.cv)
-    y = threads["label"].to_numpy()
-    name = f"{args.tag}_ft_{args.model}_{args.max_length}{'ht' if args.trunc == 'head_tail' else ''}"
+    y = get_labels(threads, labels)
+    name = f"{args.tag}_ft_{args.model}_{args.max_length}{'ht' if args.trunc == 'head_tail' else ''}" + SUFFIX[labels]
 
     print(f"Fine-tuning {FINETUNE_MODELS[args.model]}, folds={args.cv}, seeds={seeds}; {hp}")
     per_seed, all_seconds = [], 0.0
@@ -83,7 +86,8 @@ def run(model, max_length, trunc, seeds, cv="42", tag="pA", require_cached=False
                     "experiment": f"{name}__cv{args.cv}", "model": name, "text": "title_first",
                     "clean": "none", "cv_seed": args.cv, "n_folds": len(pf), **s,
                     "train_seconds": round(all_seconds, 1),
-                    "note": f"planA fine-tune, avg of seeds {seeds}, fixed hparams {json.dumps(hp)}"})
+                    "note": f"planA fine-tune, avg of seeds {seeds}, fixed hparams {json.dumps(hp)}"
+                            + ("" if labels == "original" else f"; labels={labels} (planB step 2)")})
 
 
 if __name__ == "__main__":

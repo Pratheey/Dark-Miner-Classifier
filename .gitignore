@@ -19,6 +19,7 @@ models/
 # Derived lab data (topic IDs + labels): public repo, keep off GitHub
 data/folds.csv
 data/folds_grouped.csv
+data/labels_relabeled_*.csv
 results/
 
 # Hugging Face model downloads (kept on D:, C: is nearly full)
