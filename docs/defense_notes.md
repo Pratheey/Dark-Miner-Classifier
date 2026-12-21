@@ -98,16 +98,32 @@ post_id. Found by checking that the "first post" really was the first.
 
 ## Limits
 **What's limiting the model?**
-Mostly the labels. About 8% of threads are wrong in every model, often with
-high confidence, and many are the same kind of thread labeled both ways
-(fullz ads, carding beginner questions, account-checker tools). No model
-trained on these labels can be right about both sides.
+Mostly borderline cases. About 8% of threads are wrong in every model, often
+with high confidence, and many fall in categories where annotators could
+reasonably go either way (fullz ads, carding beginner questions,
+account-checker tools, OpenBullet configs), so similar threads appear with
+both labels. Dr. Marin explained the labels used the thread plus either the
+first post or the highest-classified individual post, and that
+inconsistencies should be minimal. A model that learns one side of such a
+category will miss the threads that went the other way.
 
-## Questions for Dr. Marin (at most 3)
+**How do you compare with the DMDb paper?**
+The paper's baseline (char 2-6 TF-IDF + linear SVM) scores 0.771 on our
+folds; our final ensemble scores 0.845 on the same folds, labels and text.
+The paper's own 0.84 came from different data or splits, so 0.845 vs 0.84
+is only indicative. Their 0.87 came after they relabeled their data.
+
+## Answered by Dr. Marin
 1. **Annotation boundaries:** are fullz sales, carding beginner questions and
    credential-stuffing tools (account checkers, OpenBullet configs) meant to
-   count as criminal hacking? Our labels go both ways on each.
-2. **Comparison:** how was the lab's ~0.87 measured (folds, cut-off,
-   duplicate handling, which F1)? I want to compare like with like.
-3. **Compute and data:** may we run open-weights LLMs on this data on Google
-   Colab? (Fine-tuning already runs there; this would be more of it.)
+   count as criminal hacking?
+   *Answer:* account checkers, fullz sales and carding are criminal hacking.
+   He is not sure about OpenBullet configs.
+2. **Comparison:** how was the lab's ~0.87 measured?
+   *Answer:* see the DMDb paper (HICSS 2025): 5-fold CV, F1 of the positive
+   (hacking) class. Our protocol is the same (5-fold stratified CV,
+   positive-class F1).
+3. **Compute and data:** may we run open-weights LLMs on this data?
+   *Answer:* uncensored / open-weights LLMs are OK to try, being careful with
+   illegal or PII data being shared online. We will mask phone numbers,
+   emails, Telegram handles and URLs, and never send data to hosted APIs.

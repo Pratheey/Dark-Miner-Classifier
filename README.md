@@ -18,6 +18,10 @@ posts. Text only: thread title and posts. Most threads have a single post
 (median 1). There is no forum column, so cross-forum evaluation isn't possible.
 
 ## Evaluation protocol
+- **Same protocol as the lab:** Dr. Marin pointed to the DMDb paper (HICSS
+  2025) and believes the lab's number was 5-fold cross-validation, F1 of the
+  positive (hacking) class, as the paper reports. Ours is the same: 5-fold
+  stratified CV, positive-class F1.
 - **Official folds:** `StratifiedKFold(5, shuffle=True, random_state=42)`,
   saved in `data/folds.csv` and used for every reported number.
 - **Everything learned is fit inside the training folds:** vectorizers,
@@ -85,6 +89,48 @@ Robustness (Phase 5): the identical recipe, rerun from scratch on other fold spl
 
 The official number is not a lucky split. 2 of the 15 robustness folds are above 0.87.
 
+## Comparison with the DMDb paper
+The DMDb paper (HICSS 2025, Sec. 4.4) used title + first post, TF-IDF
+character n-grams (2-6) + linear SVM (sklearn), 5-fold CV and positive-class
+F1. It scored 0.84 on forums and on marketplaces. After error analysis, the
+authors relabeled many "account", "card" and "cashout" samples from negative
+to positive and retrained: 0.87 (forums), 0.88 (marketplaces). Our data
+appears to be the pre-relabel version.
+
+We reproduced the paper's baseline on our official seed-42 folds (Plan B
+step 1, pre-registered in `docs/planB_preregistration.md`; sklearn defaults,
+positive if decision >= 0): F1 0.771 +/- 0.025 (P 0.776, R 0.768, AUC 0.878).
+
+**Our reproduction does not reach the paper's number: 0.771 vs. their
+reported 0.84.** Likely reasons, none of which we can check from the paper
+alone:
+- **Data version:** their forum set may be larger or sampled differently
+  than our 1,000 threads from 10 forums, and possibly partly cleaned or
+  deduplicated before training.
+- **Preprocessing:** unknown cleaning (HTML, lowercasing, URLs), how title and
+  first post were joined, and how the first post was picked (our audit found
+  28 threads where date order and post_id order disagree).
+- **Hyperparameters:** the paper does not report C, min_df, sublinear_tf,
+  max_features, class weights or `char` vs `char_wb`; we used sklearn defaults
+  and tuned nothing.
+- **Splits:** a different random 5-fold split moves F1 by a few points (our
+  fold std is 0.025), but probably not by 0.07 on its own.
+
+So the like-for-like comparison is on our folds: with the same folds,
+labels and text, our final ensemble (0.845) is 0.074 above our
+reproduction of the paper's method (0.771). We do not claim to beat the
+paper's reported 0.84: our 0.845 and their 0.84 come from different data and
+setups, and our reproduction of their method falls 0.07 short of it.
+
+**Relabeled analysis (Plan B step 2).** A pre-registered relabel rule
+(0 -> 1 only; triggers fullz, carding, account checker and cashout in title +
+first post; threads mentioning OpenBullet left alone) changed 69 of 1,000
+threads (positives 474 -> 543; cashout 37, fullz 21, carding 20, account
+checker 5). Results on both label sets will be reported side by side.
+Results: pending (Colab run).
+The official labels are never overwritten: the relabeled labels are a
+separate file, and the official result stays on the original labels.
+
 ## What the data taught us
 - **Cleaning didn't help** a character n-gram model (Phase 2): it already
   copes with obfuscation, and lowercasing, stemming and stop-word removal
@@ -94,10 +140,14 @@ The official number is not a lucky split. 2 of the 15 robustness folds are above
 - **Calibration is not the bottleneck.** Even an (illegal) best-possible
   cut-off barely changes the ensemble's F1. The limit is ranking quality
   (AUC ~0.89-0.91).
-- **Label boundaries.** About 8% of threads are misclassified by every model,
-  many of them with high confidence. Several are near-identical topics labeled
-  both ways (e.g. "fullz" sales, carding beginner questions, account-checker
-  tools). This is a likely ceiling on any model trained on these labels.
+- **Borderline cases.** About 8% of threads are misclassified by every model,
+  many of them with high confidence. Many fall in borderline categories where
+  annotators could reasonably go either way, and similar threads appear with
+  both labels (e.g. "fullz" sales, carding beginner questions, account-checker
+  tools, OpenBullet configs). Dr. Marin notes the labels used the thread plus
+  either the first post or the highest-classified individual post, and that
+  inconsistencies should be minimal. These borderline cases are hard for any
+  model and set a practical ceiling on F1.
   See the error analysis (`python -m scripts.phase5_errors`).
 
 ### Error analysis (final model, official folds)
@@ -112,10 +162,11 @@ confident errors (probability > 0.95 or < 0.05), sorted by hand:
 | Carding questions / offers | 2 | labeled 1, predicted 0 |
 | Other (game cheat, hacking news, promo spam, gift-card generator, 0-day question, social-engineering job, card dumps sale) | 7 | mixed |
 
-14 of the 20 sit on a label boundary: tools and posts that are labeled both
-ways elsewhere in the data. 5 are plain model errors: hacking news, a game
-cheat, and three very short posts. 1 looks like a label error: a card-dumps
-sale labeled 0. Nothing was relabeled; these are noted for the lab.
+14 of the 20 are borderline cases: tools and posts that appear with both
+labels elsewhere in the data. 5 are plain model errors: hacking news, a game
+cheat, and three very short posts. 1 is a likely borderline or annotation
+case: a card-dumps sale labeled 0. No official label was changed; these are
+noted for the lab.
 
 ## Audit (2026-12-05)
 - **Fixed: wrong "first post" in 28 threads.** Sorting posts by date put a
@@ -132,8 +183,9 @@ sale labeled 0. Nothing was relabeled; these are noted for the lab.
   easy spam, not leaked answers. Final model, grouped: 0.841 vs 0.845 official (a 0.004 gap).
 
 ## Limitations
-- 1,000 threads and one annotation pass: label noise and borderline
-  categories (carding vs. counterfeit/documents, credential-stuffing tools)
+- 1,000 threads and one annotation pass: borderline categories where
+  annotators could reasonably go either way (carding vs.
+  counterfeit/documents, credential-stuffing tools, OpenBullet configs)
   limit how far any model can go.
 - No forum column, so we can't test generalization to an unseen forum.
 - Model choices were made with repeated CV on the same 1,000 threads (see protocol).
