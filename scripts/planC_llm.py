@@ -1,12 +1,19 @@
-"""Plan C: LLM members (zero-shot and per-fold QLoRA).  NOT RUN until Dr. Marin approves.
-    python -m scripts.planC_llm --mode zeroshot --llm qwen7b --approved
-    python -m scripts.planC_llm --mode qlora    --llm qwen7b --approved [--cv 42] [--seeds 42]
+"""Plan C: LLM members (zero-shot and per-fold QLoRA).  NOT RUN until the pre-registration is committed.
+    python -m scripts.planC_llm --mode zeroshot --llm qwen7b --approved [--data MASKED.csv]
+    python -m scripts.planC_llm --mode qlora    --llm qwen7b --approved [--data MASKED.csv] [--cv 42] [--seeds 42]
     python -m scripts.planC_llm --mode qlora    --llm qwen05b --smoke      (code test on fake text)
     python -m scripts.planC_llm --mode qlora    --llm qwen7b  --timing     (speed test, fake text)
 
-Runs on Colab (GPU). Without --approved the script refuses to read the lab
-data: sending more lab text through new models on Google's machines needs
-Dr. Marin's OK first. --smoke uses a few made-up sentences instead.
+Runs on Colab (GPU). Two guards before any lab data is read:
+1. --approved must be given (Dr. Marin's answer 03 approved open-weights LLMs,
+   with care for illegal or PII data; see docs/planC_preregistration_DRAFT.md).
+2. --data must point at a MASKED copy of the raw posts CSV, made on the
+   student's own machine with `python -m src.mask <raw.csv> <masked.csv>`.
+   Its sidecar <masked.csv>.mask.json must sit next to it and its sha256 must
+   match the file; the unmasked raw CSV is always refused.
+Every text is also passed through src.mask.mask_text here (it changes nothing
+on an already-masked text), so smoke, timing and real runs all see the same
+recipe. --smoke and --timing use made-up sentences only.
 
 Outputs: results/oof_pC_<mode>_<llm>__cv<cv>.csv, same format as every other
 member, so the ensemble and Phase 5 scripts can read them unchanged.
@@ -14,6 +21,7 @@ member, so the ensemble and Phase 5 scripts can read them unchanged.
 import argparse
 import datetime as dt
 import json
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
@@ -22,10 +30,12 @@ from src.evaluate import fold_metrics, log_experiment, summarize
 from src.finetune import cross_validate_finetune
 from src.folds import get_folds
 from src.llm import LLM_MODELS, QLORA_HP, ZS_HP, qlora_train_and_predict, zero_shot_probs
-from src.load import PROJECT_ROOT, load_threads
+from src.load import PROJECT_ROOT, RAW_CSV, load_threads
+from src.mask import mask_text, verify_masked
 from src.represent import build_texts
 
 RESULTS = PROJECT_ROOT / "results"
+MASKED_CSV = RAW_CSV.with_name(RAW_CSV.stem + ".masked.csv")
 
 SMOKE_TEXTS = ["Selling fresh CVV and fullz, escrow accepted", "Best sourdough recipe, any tips?",
                "New ransomware builder with crypter, PM for price", "Looking for a used bike in Berlin",
@@ -42,6 +52,8 @@ def main():
     ap.add_argument("--seeds", default="42")
     ap.add_argument("--approved", action="store_true",
                     help="confirm Dr. Marin approved running LLMs on the lab data on Colab")
+    ap.add_argument("--data", default=str(MASKED_CSV),
+                    help="masked posts CSV (made locally by src.mask; needs its .mask.json sidecar)")
     ap.add_argument("--smoke", action="store_true", help="test the code on made-up text")
     ap.add_argument("--timing", action="store_true",
                     help="estimate minutes per QLoRA fold on made-up 512-token text (no lab data)")
@@ -52,15 +64,22 @@ def main():
         return timing(model_name)
 
     if args.smoke:
-        texts, y = SMOKE_TEXTS, SMOKE_LABELS
+        texts, y = [mask_text(t) for t in SMOKE_TEXTS], SMOKE_LABELS
         fold = (np.arange(len(y)) // 2) % 2  # pairs (pos, neg) alternate folds: both classes in each
         threads = None
     else:
         if not args.approved:
             raise SystemExit("Refusing to run on the lab data without --approved "
-                             "(needs Dr. Marin's OK: see docs/planC_preregistration_DRAFT.md).")
-        threads = load_threads()
-        texts = build_texts(threads, "title_first")
+                             "(see docs/planC_preregistration_DRAFT.md).")
+        data = Path(args.data).resolve()
+        if data == RAW_CSV.resolve():
+            raise SystemExit("Refusing to read the unmasked raw CSV. Mask it on your own machine "
+                             "(python -m src.mask) and pass the masked copy with --data.")
+        info = verify_masked(data)
+        print(f"masked input OK: {data.name}, {info['n_rows']} rows, sha256 {info['masked_sha256'][:12]}, "
+              f"replacements {json.dumps(info['counts'])}", flush=True)
+        threads = load_threads(data)
+        texts = [mask_text(t) for t in build_texts(threads, "title_first")]
         y = threads["label"].to_numpy()
         fold = get_folds(threads, args.cv)
 
@@ -105,7 +124,8 @@ def main():
                     "experiment": f"{name}__cv{args.cv}", "model": name, "text": "title_first",
                     "clean": "none", "cv_seed": args.cv, "n_folds": len(pf), **s,
                     "train_seconds": round(seconds, 1),
-                    "note": f"planC {args.mode}, {model_name}, seeds {seeds}, hp {json.dumps(hp)}"})
+                    "note": f"planC {args.mode}, {model_name}, seeds {seeds}, hp {json.dumps(hp)}, "
+                            f"masked input sha256 {info['masked_sha256'][:12]} (mask v{info['mask_version']})"})
 
 
 def timing(model_name, n=40):
@@ -114,7 +134,7 @@ def timing(model_name, n=40):
     prints no score, so the 7B-vs-3B decision is made on speed alone."""
     import time
     from src.llm import qlora_train_and_predict
-    long_texts = [(t + ". ") * 60 for t in SMOKE_TEXTS[:8]] * (n // 8)
+    long_texts = [mask_text((t + ". ") * 60) for t in SMOKE_TEXTS[:8]] * (n // 8)
     labels = np.array([1, 0] * (n // 2))
     t0 = time.time()
     qlora_train_and_predict(model_name, long_texts, labels, long_texts[:8], 42,

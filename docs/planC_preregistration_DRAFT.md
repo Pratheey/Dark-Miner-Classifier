@@ -1,8 +1,9 @@
-# Plan C pre-registration: DRAFT, not approved, nothing run
+# Plan C pre-registration: DRAFT, approved in principle, nothing run
 
-**Status:** waiting for (1) Dr. Marin's OK to run open-weights LLMs on the lab
-data on Google Colab, and (2) the student's decisions marked **[DECIDE]**.
-Like Plan A, this must be committed BEFORE any Plan C result exists. The
+**Status:** approved by Dr. Marin's answer 03 (2026-12-20): "you can try
+uncensored LLMs, but be careful with illegal or PII data being shared
+online." Still a DRAFT until the items marked **[DECIDE]** are settled. Like
+Plan A, this must be committed BEFORE any Plan C result exists. The
 Plan A result will already be known when this is finalized, which is fine:
 what matters is that nothing about Plan C's design is chosen after seeing
 Plan C's own scores.
@@ -14,8 +15,44 @@ different kind of model: it has read far more text, and in zero-shot mode it
 applies the written definition rather than patterns from 800 examples.
 
 ## Data handling
-- Models are downloaded and run on Colab: no thread text goes to any API.
-- The script refuses to read the lab data without `--approved`.
+Dr. Marin asked us to be careful with illegal or PII data. So:
+- **Masking first, on the student's own machine.** Before any text goes to
+  Colab, `python -m src.mask <raw.csv> <masked.csv>` replaces, in this order,
+  emails with `[EMAIL]`, URLs and domains (http/https/ftp, www., .onion,
+  t.me links, bare domains) with `[URL]`, Telegram handles (@name) with `[TG]`,
+  card numbers (13-19 digits that pass the Luhn checksum) with `[CARD]`, and
+  phone numbers with `[PHONE]`, in both the thread titles and the posts.
+  It writes the masked CSV and a sidecar `<masked.csv>.mask.json` with the
+  number of replacements per type and the sha256 of the masked file. It
+  prints counts only, never text.
+- **Only the masked file is uploaded.** The masked CSV and its sidecar are the
+  only lab data that go to Colab. The raw CSV stays on the student's machine.
+- **The script checks this.** `scripts/planC_llm.py` refuses to read lab data
+  unless (1) `--approved` is given and (2) `--data` points at a file whose
+  sidecar exists and whose sha256 matches it. It always refuses the raw CSV.
+- **Open-weights models only, run on Colab.** The model weights are
+  downloaded to the Colab machine and run there. No text is ever sent to a
+  hosted API (OpenAI, Anthropic, Google AI, Hugging Face Inference endpoints
+  or any similar service).
+- **Clean up after each run.** The student deletes the masked data from Colab
+  and Drive after each run. Only the OOF prediction files (topic IDs, labels,
+  folds, probabilities) are brought back.
+- Masking is done for privacy, not to hide the task: prices and the wording
+  of posts are left as they are. Card numbers are masked as `[CARD]`
+  (added 2026-12-21 by the student's decision, because fullz and carding
+  threads can hold real card data); a card-like number that fails the Luhn
+  check may still become `[PHONE]`. Over-masking is the safe direction.
+
+**Masking is part of the recipe.** The masked tokens (`[URL]`, `[TG]`,
+`[EMAIL]`, `[CARD]`, `[PHONE]`) change what the models read, and they interact with the
+zero-shot prompt: the model sees "contact [TG]" instead of a real handle. So
+masking is applied identically to every text any Plan C member sees:
+zero-shot prompts, QLoRA training and QLoRA test folds. The script also runs
+`mask_text` on every text it reads (this changes nothing on an already-masked
+file), so the `--smoke` and `--timing` paths use the same recipe. Plan A
+members were trained on unmasked text; this is a difference between Plan A
+and Plan C, and the write-up says so. The masking code (mask version 2,
+`src/mask.py`, tests in `tests/test_mask.py`) is frozen with this document.
 
 ## Members
 | key | what | settings (fixed now) |
@@ -23,6 +60,27 @@ applies the written definition rather than patterns from 800 examples.
 | zs | zero-shot Qwen/Qwen2.5-7B-Instruct, 4-bit | prompt = the spec's Definition 1 verbatim + "Is this forum thread related to criminal hacking as defined above? Answer Yes or No."; P = softmax(logit Yes, logit No); thread text head+tail cut to 512 tokens |
 | zs_cal | zs, recalibrated | inside each training fold, fit a 1-feature logistic regression on logit(P_zs) vs the training labels; apply to the test fold (Platt scaling). Needed because a zero-shot P(Yes) has no reason to be centred on 0.5, and our cut-off is fixed. |
 | qlora | Qwen/Qwen2.5-7B-Instruct, QLoRA, inside each fold | 4-bit NF4, LoRA r=16, alpha=32, dropout 0.05 on all linear layers; classification layer starts at zero; lr 1e-4, 2 epochs, batch 4 x 2 accumulation, 10% warmup, 512 tokens head+tail; training seed 42; same collapse rule as Plan A (last-epoch loss > 0.60 -> one retry) |
+
+**Model choice [DECIDE]:** the student's plan says "open-weights uncensored
+LLMs", and Dr. Marin's answer allows uncensored models. Two options for zs and
+qlora:
+- (a) keep **Qwen/Qwen2.5-7B-Instruct** (the official instruct model, as in
+  the table above). Pros: widely used and vetted, Apache-2.0, known
+  behaviour. Cons: it may refuse or hedge on dark-web text. For zs that
+  matters: a refusal pushes the "Yes"/"No" scores in a way that has nothing to
+  do with the definition, which can bias P(Yes) on exactly the criminal
+  threads.
+- (b) an **uncensored / abliterated fine-tune of the same base**
+  (Qwen2.5-7B-Instruct with its refusal behaviour removed). Pros: fewer
+  refusals, so zs P(Yes) reflects the definition more directly. Cons: less
+  vetted, made by third parties, and possibly worse calibration (zs_cal
+  partly corrects this).
+Recommended: decide on the zero-shot member first, since refusals mostly
+affect zs; qlora trains a new classification layer and reads no answer
+token. If (b) is chosen, the exact Hugging Face repo and its commit hash are
+written here by name before any run, and the licence is checked. The 3B and
+0.5B fallbacks follow the same choice where such a version exists; if not,
+that is stated here.
 
 **Prompt rule:** the prompt contains only the spec's own words. It was
 written without using any thread we have seen misclassified, because those
@@ -52,10 +110,18 @@ as they are; if C is better, the write-up says C was tried after A.
   the real price of Plan C. **[DECIDE]** whether Phase 5 for Plan C uses all 4
   fold sets or only the grouped folds + 1 seed (state which BEFORE running).
 
-## Colab order (after approval)
-1. `!pip install -q -U bitsandbytes peft` (plus the usual setup)
-2. `python -m scripts.planC_llm --mode qlora --llm qwen05b --smoke` (code test on GPU)
-3. `python -m scripts.planC_llm --mode qlora --llm qwen7b --timing` (size rule)
-4. `python -m scripts.planC_llm --mode zeroshot --llm qwen7b --approved`
-5. `python -m scripts.planC_llm --mode qlora --llm qwen7b --approved`
-6. ensemble script (to be written once the [DECIDE] items are settled)
+## Order (after this document is committed)
+On the student's own machine:
+1. `.venv/bin/python -m tests.test_mask` (masking tests, made-up text)
+2. `.venv/bin/python -m src.mask data/raw/forums_labeled_data.csv data/raw/forums_labeled_data.masked.csv`
+3. Upload only the masked CSV and its `.mask.json` sidecar (plus the code
+   and `data/folds.csv`) to Colab.
+
+On Colab:
+4. `!pip install -q -U bitsandbytes peft` (plus the usual setup)
+5. `python -m scripts.planC_llm --mode qlora --llm qwen05b --smoke` (code test on GPU)
+6. `python -m scripts.planC_llm --mode qlora --llm qwen7b --timing` (size rule)
+7. `python -m scripts.planC_llm --mode zeroshot --llm qwen7b --approved --data data/raw/forums_labeled_data.masked.csv`
+8. `python -m scripts.planC_llm --mode qlora --llm qwen7b --approved --data data/raw/forums_labeled_data.masked.csv`
+9. Download the OOF files, then delete the masked data from Colab and Drive.
+10. ensemble script (to be written once the [DECIDE] items are settled)

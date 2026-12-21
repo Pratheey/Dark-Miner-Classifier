@@ -1,7 +1,11 @@
-"""Plan C (NOT RUN until Dr. Marin approves): open-weights LLMs as extra members.
+"""Plan C (approved by Dr. Marin's answer 03; NOT RUN until the pre-registration is
+committed): open-weights LLMs as extra members.
 
 Two ways to use a large language model, both running on our own Colab GPU
-(the model is downloaded; no text is sent to any outside API):
+(the model is downloaded; no text is sent to any hosted API). Every text these
+functions receive has already been through src.mask.mask_text (emails, URLs,
+Telegram handles and phone numbers replaced on the student's own machine), so
+the prompts below see tokens like [URL] and [TG] instead of the real values.
 
 1. ZERO-SHOT. The model reads the task's definition of criminal hacking and a
    thread, and we read off how likely its next word is "Yes" vs "No". It never
