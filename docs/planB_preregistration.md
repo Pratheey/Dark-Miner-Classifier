@@ -89,9 +89,52 @@ label set we wrote, so they are never presented as the official score.
 The paper's 0.87 came from their own relabeling of their data, so comparing
 with it is indicative only.
 
+**Colab run log.** Run 1 of the arm-B fine-tunes (2026-12-20) finished, but the
+runtime disconnected before its results were downloaded. No files or numbers
+were kept. Decided before run 2 started: run 2 (identical recipe, results
+saved to Drive fold by fold) is the reported arm B, whatever it shows.
+
 **Looks:** arm B adds 2 relabeled candidates' worth of prints (ensemble,
 paper baseline) plus member rows; arm C adds 2. None replaces the official
 number.
 
 ## Step 3: per-post max scoring
-To be written and committed before it is run.
+Written 2026-12-21, before any step-3 code or result. Choices made by the
+student on 2026-12-21.
+
+**Why.** Dr. Marin: the labels used "the forum thread plus either the first
+post or the highest classification of individual posts of the thread".
+Scoring each post and keeping the thread's highest score mirrors the second
+half of that.
+
+**Facts (post counts only).** 636 of 1,000 threads have a single post, so
+nothing changes for them. 364 have replies (172 labeled 0, 192 labeled 1);
+327 have at least one reply of 20+ characters. Posts per thread go up to
+2,254. A max over many posts gives many chances to cross 0.5, so long
+threads drift toward positive. That is why the scored posts need a rule.
+
+**Recipe (frozen).**
+- **Training: unchanged.** In each training fold the model is fit exactly as
+  in step 1 / Plan A: one example per thread, title + first post, thread label.
+- **Scored posts:** for each test thread, the first post (always) plus the
+  replies among the first 20 posts (`posts[1:20]`, ordered by post_id) whose
+  stripped text has 20+ characters. Empty and short replies are skipped.
+- **Unit:** each scored post becomes title + post, joined as in `build_texts`
+  (`src.represent._join`).
+- **Thread score** = max of the model's scores over its scored posts;
+  positive if >= 0.5 (for the paper baseline: sigmoid(decision) >= 0.5, i.e.
+  max decision >= 0). Single-post threads keep their title + first post score.
+- **Models:** paper baseline (step 1 recipe) and the Plan A LogReg member
+  (C=30, min_df=1), on the Mac. The transformers and the ensemble are not
+  run in step 3.
+- **Labels:** original only. **Folds:** official seed-42.
+
+**Reported.** For each model, side by side on the same folds: title + first
+post score (must equal the step-1 / Mac LogReg numbers, as a check) vs
+per-post max. F1 mean +/- std, per-fold F1, P, R, AUC (no Brier for the paper
+baseline). Plus flips: threads that move from negative to positive, and how
+many of those are labeled 1 (fixed misses) vs 0 (new false alarms). A thread
+can't flip the other way, since the max includes the first post. Counts only.
+
+**Looks:** 2 new official-fold prints (per-post max for each model). Neither
+is a candidate final model; the official result stays Plan A.
