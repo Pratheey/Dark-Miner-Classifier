@@ -138,3 +138,16 @@ can't flip the other way, since the max includes the first post. Counts only.
 
 **Looks:** 2 new official-fold prints (per-post max for each model). Neither
 is a candidate final model; the official result stays Plan A.
+
+**Result (logged 2026-12-21, after this section and the script were committed).**
+2,424 posts scored for 1,000 threads. Title + first post reproduces step 1 and
+the Mac LogReg fold for fold.
+
+| Model | title + first post | per-post max | flips neg -> pos (labeled 1 / labeled 0) |
+|---|---|---|---|
+| paper baseline | 0.771 +/- 0.025 (P 0.776, R 0.768, AUC 0.878) | 0.783 +/- 0.010 (P 0.745, R 0.827, AUC 0.876) | 57 (28 / 29) |
+| LogReg member | 0.790 +/- 0.019 (P 0.792, R 0.789, AUC 0.886) | 0.796 +/- 0.015 (P 0.755, R 0.842, AUC 0.881) | 56 (25 / 31) |
+
+Per-post max trades precision for recall: about as many new false alarms as
+fixed misses, AUC slightly lower. The F1 gain (+0.012, +0.006) is within the
+fold spread, so per-post max is not a clear improvement for these models.
