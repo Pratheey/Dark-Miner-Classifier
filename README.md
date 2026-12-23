@@ -89,6 +89,36 @@ Robustness (Phase 5): the identical recipe, rerun from scratch on other fold spl
 
 The official number is not a lucky split. 2 of the 15 robustness folds are above 0.87.
 
+### Plan C: adding open-weights LLMs (pre-registered, tried after Plan A)
+Pre-registered in `docs/planC_preregistration_DRAFT.md` and committed before any
+Plan C run. Approved by Dr. Marin's answer 03. Text was PII-masked on the
+student's machine before it went to Colab, and no hosted API was used. Members
+on the official folds:
+
+| Member | F1 | AUC |
+|---|---|---|
+| Qwen2.5-7B-Instruct zero-shot, raw P(Yes) (diagnostic) | 0.738 +/- 0.035 | 0.799 |
+| zs_cal: the same, Platt-calibrated inside training folds | 0.723 +/- 0.046 | 0.791 |
+| qlora: Qwen2.5-3B-Instruct, QLoRA fine-tune | 0.851 +/- 0.035 | 0.923 |
+| **Plan C final: equal average of Plan A ensemble, qlora, zs_cal** | **0.863 +/- 0.028** | **0.941** |
+
+The pre-registered size rule picked 3B for qlora: the 7B timing test came out
+at about 185 min per fold, over the 45 min limit. Per-fold F1 of the Plan C
+final: 0.898 0.877 0.837 0.832 0.873 (P 0.839, R 0.890, Brier 0.101).
+
+Against Plan A on the same machine (0.847; official 0.845), Plan C is 0.016
+higher. It is higher in 3 of 5 folds and lower in 2 (fold 2: 0.850 -> 0.837;
+fold 4: 0.893 -> 0.873). Its AUC is higher or equal in every fold, and it makes
+134 errors instead of 152 (52 fixed, 34 new). A paired bootstrap of the pooled F1
+difference (exploratory, not pre-registered) gives +0.016, 95% interval
+-0.001 to +0.036. So the gain is consistent in ranking quality but small in
+F1, and not clearly outside the noise. Plan C was the second candidate on
+the official folds; it was tried after Plan A's result was known, and both
+are reported. The zero-shot member on its own is weak (it applies the
+written definition, which differs from where the annotators drew the line),
+but it gets a full vote by the pre-registered rule.
+Robustness (grouped folds and seed 100, qlora and zs_cal only): pending.
+
 ## Comparison with the DMDb paper
 The DMDb paper (HICSS 2025, Sec. 4.4) used title + first post, TF-IDF
 character n-grams (2-6) + linear SVM (sklearn), 5-fold CV and positive-class

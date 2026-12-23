@@ -147,3 +147,14 @@ On Colab:
 9. Download the OOF files, then delete the masked data from Colab and Drive.
 10. `python -m scripts.planC_ensemble` on the student's Mac (zs_cal, then the
     3-vote final model).
+
+## Result (2026-12-23, official folds; added after the run)
+- Size rule: 7B timing about 185 min per fold, so qlora used Qwen2.5-3B-Instruct.
+- zs (raw, diagnostic): 0.738 +/- 0.035, AUC 0.799.
+- zs_cal: 0.723 +/- 0.046 (per-fold 0.779 0.740 0.697 0.740 0.660), AUC 0.791.
+- qlora (3B): 0.851 +/- 0.035 (per-fold 0.898 0.854 0.816 0.816 0.869), AUC 0.923.
+- **Plan C final (3 votes): 0.863 +/- 0.028** (per-fold 0.898 0.877 0.837 0.832
+  0.873), P 0.839, R 0.890, AUC 0.941, Brier 0.101. Plan A on the same machine:
+  0.847 (official 0.845).
+- Reported as is; nothing was changed after seeing it. Phase 5 (grouped folds
+  and seed 100): pending.
