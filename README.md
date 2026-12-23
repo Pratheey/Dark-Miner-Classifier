@@ -35,7 +35,9 @@ posts. Text only: thread title and posts. Most threads have a single post
 - **Every look at the official folds is counted** in `results/experiments.csv`
   (results/ is not published).
 - **The final model was pre-registered:** `docs/planA_preregistration.md`
-  was committed before any of its results existed.
+  was committed before any of its results existed. Plan C (LLMs) was
+  pre-registered the same way in `docs/planC_preregistration_DRAFT.md`, after
+  Plan A's result was known, and is reported as a second candidate.
 
 ## Results (official seed-42 folds)
 

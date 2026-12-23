@@ -112,6 +112,24 @@ The paper's baseline (char 2-6 TF-IDF + linear SVM) scores 0.771 on our
 folds; our final ensemble scores 0.845 on the same folds, labels and text.
 The paper's own 0.84 came from different data or splits, so 0.845 vs 0.84
 is only indicative. Their 0.87 came after they relabeled their data.
+With the same relabeling idea on our data (69 threads, pre-registered rule),
+our ensemble goes 0.847 -> 0.868, but that is on labels we wrote, so it is a
+secondary result.
+
+**Did the LLMs help? (Plan C)**
+A little, and consistently in ranking. The pre-registered 3-vote model (Plan
+A ensemble + QLoRA Qwen2.5-3B + calibrated zero-shot Qwen2.5-7B) scores
+0.863 +/- 0.028 vs 0.847 for Plan A on the same machine: 134 errors instead of
+152, AUC 0.941 vs 0.917 (higher or equal in every fold), but F1 higher in only
+3 of 5 folds. An exploratory paired bootstrap puts the F1 gain at +0.016
+(95% interval -0.001 to +0.036). Plan C was tried after Plan A's result was
+known and is reported as the second candidate. The text was PII-masked on my
+machine first, and no hosted API was used.
+
+**Did you reach the 0.87 target?**
+No, not on the official labels: Plan A 0.845, Plan C 0.863. Only the
+relabeled analysis (0.868 ensemble, 0.876 deberta-base alone) gets close, and
+that is not an official number.
 
 ## Answered by Dr. Marin
 1. **Annotation boundaries:** are fullz sales, carding beginner questions and
