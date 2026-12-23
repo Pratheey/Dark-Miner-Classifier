@@ -1,8 +1,10 @@
-# Plan C pre-registration: DRAFT, approved in principle, nothing run
+# Plan C pre-registration: final, approved, nothing run
 
 **Status:** approved by Dr. Marin's answer 03 (2026-12-20): "you can try
 uncensored LLMs, but be careful with illegal or PII data being shared
-online." Still a DRAFT until the items marked **[DECIDE]** are settled. Like
+online." The model, final-model and Phase 5 choices were made by the student on
+2026-12-23; every decision is now settled. This document is committed before
+any Plan C run (the file keeps its old name so the code's references stay valid). Like
 Plan A, this must be committed BEFORE any Plan C result exists. The
 Plan A result will already be known when this is finalized, which is fine:
 what matters is that nothing about Plan C's design is chosen after seeing
@@ -61,7 +63,11 @@ and Plan C, and the write-up says so. The masking code (mask version 2,
 | zs_cal | zs, recalibrated | inside each training fold, fit a 1-feature logistic regression on logit(P_zs) vs the training labels; apply to the test fold (Platt scaling). Needed because a zero-shot P(Yes) has no reason to be centred on 0.5, and our cut-off is fixed. |
 | qlora | Qwen/Qwen2.5-7B-Instruct, QLoRA, inside each fold | 4-bit NF4, LoRA r=16, alpha=32, dropout 0.05 on all linear layers; classification layer starts at zero; lr 1e-4, 2 epochs, batch 4 x 2 accumulation, 10% warmup, 512 tokens head+tail; training seed 42; same collapse rule as Plan A (last-epoch loss > 0.60 -> one retry) |
 
-**Model choice [DECIDE]:** the student's plan says "open-weights uncensored
+**Model choice (decided 2026-12-23 by the student): (a) Qwen/Qwen2.5-7B-Instruct.**
+The 3B fallback (size rule) is Qwen/Qwen2.5-3B-Instruct. The options as they
+were weighed:
+
+The student's plan says "open-weights uncensored
 LLMs", and Dr. Marin's answer allows uncensored models. Two options for zs and
 qlora:
 - (a) keep **Qwen/Qwen2.5-7B-Instruct** (the official instruct model, as in
@@ -91,11 +97,19 @@ no score). If 7B needs more than 45 min per fold on the T4, use
 Qwen2.5-3B-Instruct for qlora instead. zs stays 7B (inference only).
 
 ## Final model
-**[DECIDE]** Recommended: **equal average of three "votes"**:
+**Decided 2026-12-23 by the student: equal average of three "votes"**:
 Plan A final ensemble (as one unit), qlora, zs_cal. Each kind of model gets
 one vote: small fine-tuned encoders + bag-of-words, a fine-tuned LLM, and a
 definition-reading LLM. Alternative: a six-way equal average of all members,
-where the LLMs get 2/6 of the weight. Only the chosen rule is computed.
+where the LLMs get 2/6 of the weight; not chosen. Only the chosen rule is
+computed.
+- The Plan A vote is `results/oof_pA_final_ensemble__cv42.csv` as it is on the
+  student's Mac (the Apple Silicon rerun, 0.847; official 0.845). Plan C's
+  final model is compared with that same file, and the write-up states both
+  numbers.
+- zs_cal is computed by `scripts/planC_ensemble.py` from the cached zero-shot
+  probabilities, inside each training fold as described under Members.
+- The qlora vote is the 7B run, or the 3B run if the size rule picked 3B.
 
 ## Look budget
 Prints: zs_cal alone, qlora alone, Plan C final (1 new candidate). Together
@@ -107,8 +121,15 @@ as they are; if C is better, the write-up says C was tried after A.
 - qlora: by the timing test; expect ~20-40 min per fold, so about 2-3 h per
   5-fold run, over 2+ Colab sessions (each fold is saved as it finishes).
 - Phase 5 (seeds 100-102 + grouped): 4 more qlora runs, ~10 h of Colab. This is
-  the real price of Plan C. **[DECIDE]** whether Phase 5 for Plan C uses all 4
-  fold sets or only the grouped folds + 1 seed (state which BEFORE running).
+  the real price of Plan C. **Decided 2026-12-23 by the student:** Phase 5
+  for Plan C uses only the grouped folds + 1 seed (2 qlora runs, ~5 h).
+  **Decided 2026-12-23 by the student:** seed 100 (the first of Plan A's
+  100-102) and the grouped folds. Reason for what is reported: Plan A's member predictions on the
+  grouped and seed-100 folds are not on this machine (only their summary
+  numbers are in the README), so the 3-vote cannot be computed on those folds
+  without retraining every Plan A member. So on those two fold sets only
+  qlora alone and zs_cal alone are reported, next to Plan A's README Phase 5
+  numbers (`python -m scripts.planC_ensemble --cv 100` / `--cv grouped`).
 
 ## Order (after this document is committed)
 On the student's own machine:
@@ -124,4 +145,5 @@ On Colab:
 7. `python -m scripts.planC_llm --mode zeroshot --llm qwen7b --approved --data data/raw/forums_labeled_data.masked.csv`
 8. `python -m scripts.planC_llm --mode qlora --llm qwen7b --approved --data data/raw/forums_labeled_data.masked.csv`
 9. Download the OOF files, then delete the masked data from Colab and Drive.
-10. ensemble script (to be written once the [DECIDE] items are settled)
+10. `python -m scripts.planC_ensemble` on the student's Mac (zs_cal, then the
+    3-vote final model).

@@ -126,10 +126,49 @@ setups, and our reproduction of their method falls 0.07 short of it.
 (0 -> 1 only; triggers fullz, carding, account checker and cashout in title +
 first post; threads mentioning OpenBullet left alone) changed 69 of 1,000
 threads (positives 474 -> 543; cashout 37, fullz 21, carding 20, account
-checker 5). Results on both label sets will be reported side by side.
-Results: pending (Colab run).
-The official labels are never overwritten: the relabeled labels are a
+checker 5). F1 on the official folds (A = trained and scored on the
+original labels; C = trained on original, scored on relabeled; B = trained
+and scored on relabeled):
+
+| model | A orig/orig | C orig/relab | B relab/relab |
+|---|---|---|---|
+| paper baseline (char 2-6 + LinearSVC) | 0.771 +/- 0.025 | 0.752 +/- 0.030 | 0.831 +/- 0.026 |
+| LogReg member | 0.790 +/- 0.019 | 0.766 +/- 0.024 | 0.835 +/- 0.034 |
+| distilroberta member | 0.823 +/- 0.026 | 0.815 +/- 0.031 | 0.846 +/- 0.025 |
+| deberta-small member | 0.830 +/- 0.032 | 0.822 +/- 0.029 | 0.843 +/- 0.042 |
+| deberta-base member (3 seeds) | 0.842 +/- 0.032 | 0.835 +/- 0.038 | 0.876 +/- 0.033 |
+| **final ensemble** | 0.847 +/- 0.029 | 0.833 +/- 0.030 | **0.868 +/- 0.036** |
+
+Column A for LogReg and the ensemble is the Apple Silicon rerun (0.847; the
+official number stays 0.845). What it shows:
+- **Changing only the test labels lowers every score (C < A).** The 69 new
+  positives are threads the original-trained models call negative.
+- **Training on the relabeled labels raises every score (B > A),** in the same
+  direction as the paper's 0.84 -> 0.87: our ensemble 0.847 -> 0.868, our
+  reproduction of the paper's method 0.771 -> 0.831.
+- **Part of that gain is built in.** The new labels are defined by keywords
+  in the very text the models read, so the gain is largest for the
+  character n-gram models (paper method +0.060, LogReg +0.045) and smaller for
+  the ensemble (+0.021).
+- In arm B, deberta-base alone (0.876) is slightly above the ensemble
+  (0.868). The gap is well inside the fold spread (std 0.033), and the
+  pre-registered final model stays the ensemble.
+
+These are secondary numbers on a label set we wrote, never the official
+score. The official labels are never overwritten: the relabeled labels are a
 separate file, and the official result stays on the original labels.
+
+**Per-post max scoring (Plan B step 3).** Dr. Marin said the labels used the
+thread plus "either the first post or the highest classification of
+individual posts". Our pre-registered test of the second half: train as
+usual on title + first post, then score each post (first post plus replies
+of 20+ characters among the first 20 posts) and keep the thread's highest
+score. Paper method 0.771 -> 0.783 +/- 0.010; LogReg 0.790 -> 0.796 +/- 0.015.
+Both changes are within the fold spread: recall goes up and precision goes
+down, and the threads that flip to positive split about evenly between
+right and wrong (paper method 28 right / 29 wrong; LogReg 25 / 31). 636 of
+1,000 threads have a single post, so nothing can change for them. The
+transformers were not run this way.
 
 ## What the data taught us
 - **Cleaning didn't help** a character n-gram model (Phase 2): it already

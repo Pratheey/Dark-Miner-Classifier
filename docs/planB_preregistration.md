@@ -93,6 +93,30 @@ with it is indicative only.
 runtime disconnected before its results were downloaded. No files or numbers
 were kept. Decided before run 2 started: run 2 (identical recipe, results
 saved to Drive fold by fold) is the reported arm B, whatever it shows.
+Run 2 trained all 30 folds on 2026-12-21 (00:32-01:31 Colab time) and saved
+each fold to Drive. The notebook kept showing "runtime disconnected", so its
+output was not seen then. On 2026-12-23 the same cells reloaded the 30 saved
+folds (no retraining) and wrote the results zip, with identical numbers. The
+reload rows in `results/experiments.csv` are tagged as reloads, not new
+looks. Environment check: distilroberta retrained on the original labels on
+Colab gives 0.822 (Plan A: 0.823).
+
+**Result (2026-12-23).** F1 mean +/- std on the official folds:
+
+| model | A orig/orig | C orig/relab | B relab/relab |
+|---|---|---|---|
+| paper baseline | 0.771 +/- 0.025 | 0.752 +/- 0.030 | 0.831 +/- 0.026 |
+| LogReg | 0.790 +/- 0.019 | 0.766 +/- 0.024 | 0.835 +/- 0.034 |
+| distilroberta | 0.823 +/- 0.026 | 0.815 +/- 0.031 | 0.846 +/- 0.025 |
+| deberta-small | 0.830 +/- 0.032 | 0.822 +/- 0.029 | 0.843 +/- 0.042 |
+| deberta-base (3 seeds) | 0.842 +/- 0.032 | 0.835 +/- 0.038 | 0.876 +/- 0.033 |
+| final ensemble | 0.847 +/- 0.029 | 0.833 +/- 0.030 | 0.868 +/- 0.036 |
+
+Ensemble per-fold F1: A 0.816 0.845 0.850 0.829 0.893 (P 0.816, R 0.882,
+AUC 0.917); C 0.804 0.840 0.835 0.807 0.879 (P 0.860, R 0.810, AUC 0.888);
+B 0.857 0.894 0.879 0.812 0.900 (P 0.844, R 0.897, AUC 0.923). Column A for
+LogReg and the ensemble is the Apple Silicon rerun (official 0.845).
+Reported as is; nothing was changed after seeing it.
 
 **Looks:** arm B adds 2 relabeled candidates' worth of prints (ensemble,
 paper baseline) plus member rows; arm C adds 2. None replaces the official
