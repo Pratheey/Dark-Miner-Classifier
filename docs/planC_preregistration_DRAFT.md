@@ -156,5 +156,9 @@ On Colab:
 - **Plan C final (3 votes): 0.863 +/- 0.028** (per-fold 0.898 0.877 0.837 0.832
   0.873), P 0.839, R 0.890, AUC 0.941, Brier 0.101. Plan A on the same machine:
   0.847 (official 0.845).
-- Reported as is; nothing was changed after seeing it. Phase 5 (grouped folds
-  and seed 100): pending.
+- Reported as is; nothing was changed after seeing it.
+- Phase 5, grouped folds: qlora 0.845 +/- 0.036 (AUC 0.919), zs_cal
+  0.724 +/- 0.034 (AUC 0.791).
+- **Deviation:** the seed-100 run was dropped by the student's decision
+  (2026-12-23, after the grouped result, because of Colab time). No seed-100
+  number was seen; any folds of it saved in Drive were deleted unread.

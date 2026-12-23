@@ -119,7 +119,13 @@ the official folds; it was tried after Plan A's result was known, and both
 are reported. The zero-shot member on its own is weak (it applies the
 written definition, which differs from where the annotators drew the line),
 but it gets a full vote by the pre-registered rule.
-Robustness (grouped folds and seed 100, qlora and zs_cal only): pending.
+Robustness (qlora and zs_cal only; Plan A's member predictions for other
+fold splits are not on this machine, so the 3-vote can't be recomputed there):
+on the duplicate-grouped folds, qlora scores 0.845 +/- 0.036 (official 0.851)
+and zs_cal 0.724 +/- 0.034 (official 0.723). The small drop matches Plan A's
+(0.845 -> 0.841), so near-duplicates don't inflate the LLM either. The
+pre-registered seed-100 run was not finished (Colab time), a deviation from
+the pre-registration.
 
 ## Comparison with the DMDb paper
 The DMDb paper (HICSS 2025, Sec. 4.4) used title + first post, TF-IDF
