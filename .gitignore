@@ -29,3 +29,6 @@ results/
 colab_bundle.zip
 # Per-fold fine-tuning checkpoints
 results/ft_partial/
+
+# Colab bundles (contain lab data)
+*_bundle.zip
